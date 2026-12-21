@@ -84,7 +84,9 @@ def price_cart(items, products, promotions=(), today=None):
             group_size = promo["buy_qty"] + promo["get_qty"]
             free_count = (len(unit_prices) // group_size) * promo["get_qty"]
 
-            if free_count == 0:
+            if len(unit_prices) == 0:
+                not_applied.append({"promotion": promo["name"], "reason": "No qualifying items in cart"})
+            elif free_count == 0:
                 needed = group_size - len(unit_prices) % group_size
                 not_applied.append({
                     "promotion": promo["name"],

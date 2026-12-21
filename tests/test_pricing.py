@@ -111,3 +111,8 @@ def test_expired_promotion_not_applied():
 def test_future_promotion_not_applied():
     result = price_cart(DOG_FOOD_CART, PRODUCTS, [DATED_DOG_FOOD], today=date(2026, 11, 30))
     assert result["not_applied"][0]["reason"] == "Starts on 2026-12-01"
+
+def test_buy3_get1_no_toys_says_no_qualifying_items():
+    items = [{"product_id": 3, "quantity": 1}]
+    result = price_cart(items, PRODUCTS, [TOYS_BUY3_GET1])
+    assert result["not_applied"][0]["reason"] == "No qualifying items in cart"
