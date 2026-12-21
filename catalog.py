@@ -35,6 +35,7 @@ PROMOTIONS = [
         "type": "fixed_off_min_spend",
         "amount_cents": 1000,
         "min_spend_cents": 4900,
+        "stackable": False,
         "starts_on": date(2026, 1, 1),
         "ends_on": date(2027, 12, 31),
     },
@@ -46,5 +47,15 @@ PROMOTIONS = [
         "percent": 30,
         "starts_on": date(2026, 11, 27),
         "ends_on": date(2026, 11, 30),
+    },
+    {
+        "id": 5,
+        "name": "$15 off orders of $75+",
+        "type": "fixed_off_min_spend",
+        "amount_cents": 1500,
+        "min_spend_cents": 7500,
+        "stackable": False,
+        "starts_on": date(2026, 12, 1),
+        "ends_on": date(2027, 6, 30),
     },
 ]
