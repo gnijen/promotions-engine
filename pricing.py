@@ -23,45 +23,16 @@ def inactive_reason(promo, today):
     return None
 
 
-def price_cart(items, products, promotions=(), today=None):
-    if today is None:
-        today = date.today()
-
-    subtotal = 0          # ← was missing
-    lines = []            # ← was missing
-
-    for item in items:
-        product_id = item["product_id"]
-        quantity = item["quantity"]
-
-        if product_id not in products:
-            raise ValueError(f"Unknown product {product_id}")
-
-        price = products[product_id]["price_cents"]
-        line_total = price * quantity
-        subtotal = subtotal + line_total
-        lines.append({
-            "category": products[product_id]["category"],
-            "line_total": line_total,
-            "price": price,
-            "quantity": quantity,
-        })
-
+def apply_promotions(lines, subtotal, promotions):
+    """Apply promotions to priced cart lines. Item-level always run before order-level."""
     applied = []
     not_applied = []
     total = subtotal
 
-    # Item-level promotions always run before order-level ones,
-    # whatever order they are stored in.
     item_level = [p for p in promotions if p["type"] in ITEM_LEVEL_TYPES]
     order_level = [p for p in promotions if p["type"] not in ITEM_LEVEL_TYPES]
 
     for promo in item_level + order_level:
-        reason = inactive_reason(promo, today)                                  # ← NEW
-        if reason:                                                              # ← NEW
-            not_applied.append({"promotion": promo["name"], "reason": reason})  # ← NEW
-            continue                                                            # ← NEW
-
         if promo["type"] == "percent_off_category":
             category_total = 0
             for line in lines:
@@ -110,9 +81,77 @@ def price_cart(items, products, promotions=(), today=None):
                     "reason": f"Spend {format_dollars(short_by)} more to qualify",
                 })
 
+    return applied, not_applied, total
+
+
+def price_cart(items, products, promotions=(), today=None):
+    if today is None:
+        today = date.today()
+
+    subtotal = 0
+    lines = []
+
+    for item in items:
+        product_id = item["product_id"]
+        quantity = item["quantity"]
+
+        if product_id not in products:
+            raise ValueError(f"Unknown product {product_id}")
+
+        price = products[product_id]["price_cents"]
+        line_total = price * quantity
+        subtotal = subtotal + line_total
+        lines.append({
+            "category": products[product_id]["category"],
+            "line_total": line_total,
+            "price": price,
+            "quantity": quantity,
+        })
+
+   
+    inactive = []
+    active = []
+    for promo in promotions:
+        reason = inactive_reason(promo, today)
+        if reason:
+            inactive.append({"promotion": promo["name"], "reason": reason})
+        else:
+            active.append(promo)
+
+    
+    stackable = [p for p in active if p.get("stackable", True)]
+    exclusive = [p for p in active if not p.get("stackable", True)]
+
+    if not exclusive:
+        applied, not_applied, total = apply_promotions(lines, subtotal, stackable)
+    else:
+        
+        scenarios = {}
+        best = None
+        for candidate in exclusive:
+            result = apply_promotions(lines, subtotal, stackable + [candidate])
+            scenarios[candidate["name"]] = result
+            if best is None or result[2] < best[2]:
+                best = result
+                best_name = candidate["name"]
+
+        applied, not_applied, total = best
+
+       
+        for candidate in exclusive:
+            if candidate["name"] == best_name:
+                continue
+            own_applied, own_not_applied, _ = scenarios[candidate["name"]]
+            would_have_applied = any(a["promotion"] == candidate["name"] for a in own_applied)
+            if would_have_applied:
+                reason = "A better exclusive offer was applied"
+            else:
+                reason = next(n["reason"] for n in own_not_applied if n["promotion"] == candidate["name"])
+            not_applied.append({"promotion": candidate["name"], "reason": reason})
+
     return {
         "subtotal_cents": subtotal,
         "applied": applied,
-        "not_applied": not_applied,
+        "not_applied": not_applied + inactive,
         "total_cents": total,
     }
