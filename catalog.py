@@ -23,4 +23,11 @@ PROMOTIONS = [
         "buy_qty": 3,
         "get_qty": 1,
     },
+    {
+        "id": 3,
+        "name": "$10 off orders of $49+",
+        "type": "fixed_off_min_spend",
+        "amount_cents": 1000,
+        "min_spend_cents": 4900,
+    },
 ]
