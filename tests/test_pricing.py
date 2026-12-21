@@ -7,7 +7,8 @@ DOG_FOOD_20 = {"id": 1, "name": "20% off dog food", "type": "percent_off_categor
                "category": "dog-food", "percent": 20}
 TOYS_BUY3_GET1 = {"id": 2, "name": "Buy 3, get 4th free on toys", "type": "buy_x_get_y_category",
                   "category": "toys", "buy_qty": 3, "get_qty": 1}
-
+TEN_OFF_49 = {"id": 3, "name": "$10 off orders of $49+", "type": "fixed_off_min_spend",
+              "amount_cents": 1000, "min_spend_cents": 4900}
 
 def test_subtotal_with_no_promotions():
     items = [
@@ -65,3 +66,23 @@ def test_buy3_get1_eight_toys_two_free():
     items = [{"product_id": 4, "quantity": 8}]
     result = price_cart(items, PRODUCTS, [TOYS_BUY3_GET1])
     assert result["applied"][0]["saved_cents"] == 599 * 2
+
+def test_ten_off_applies_at_49_or_more():
+    items = [{"product_id": 2, "quantity": 2}]          # 2 x 2499 = 4998
+    result = price_cart(items, PRODUCTS, [TEN_OFF_49])
+    assert result["applied"] == [{"promotion": "$10 off orders of $49+", "saved_cents": 1000}]
+    assert result["total_cents"] == 3998
+
+
+def test_ten_off_checks_total_after_item_discounts():
+    items = [{"product_id": 1, "quantity": 1}]          # 5499, minus 20% = 4399
+    result = price_cart(items, PRODUCTS, [DOG_FOOD_20, TEN_OFF_49])
+    assert result["total_cents"] == 4399
+    assert result["not_applied"][0]["reason"] == "Spend $5.01 more to qualify"
+
+
+def test_promotion_order_in_list_does_not_change_price():
+    items = [{"product_id": 1, "quantity": 1}]
+    normal = price_cart(items, PRODUCTS, [DOG_FOOD_20, TEN_OFF_49])
+    reversed_order = price_cart(items, PRODUCTS, [TEN_OFF_49, DOG_FOOD_20])
+    assert reversed_order["total_cents"] == normal["total_cents"] == 4399

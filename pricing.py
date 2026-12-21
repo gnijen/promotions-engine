@@ -1,9 +1,15 @@
 from decimal import Decimal, ROUND_HALF_UP
 
+ITEM_LEVEL_TYPES = {"percent_off_category", "buy_x_get_y_category"}
+
 
 def percent_of(amount_cents, percent):
     exact = Decimal(amount_cents) * Decimal(percent) / Decimal(100)
     return int(exact.quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+
+
+def format_dollars(cents):
+    return f"${cents // 100}.{cents % 100:02d}"
 
 
 def price_cart(items, products, promotions=()):
@@ -31,7 +37,12 @@ def price_cart(items, products, promotions=()):
     not_applied = []
     total = subtotal
 
-    for promo in promotions:
+    # Item-level promotions always run before order-level ones,
+    # whatever order they are stored in.
+    item_level = [p for p in promotions if p["type"] in ITEM_LEVEL_TYPES]
+    order_level = [p for p in promotions if p["type"] not in ITEM_LEVEL_TYPES]
+
+    for promo in item_level + order_level:
         if promo["type"] == "percent_off_category":
             category_total = 0
             for line in lines:
@@ -65,6 +76,18 @@ def price_cart(items, products, promotions=()):
                 saved = sum(unit_prices[:free_count])
                 applied.append({"promotion": promo["name"], "saved_cents": saved})
                 total = total - saved
+
+        elif promo["type"] == "fixed_off_min_spend":
+            if total >= promo["min_spend_cents"]:
+                saved = min(promo["amount_cents"], total)
+                applied.append({"promotion": promo["name"], "saved_cents": saved})
+                total = total - saved
+            else:
+                short_by = promo["min_spend_cents"] - total
+                not_applied.append({
+                    "promotion": promo["name"],
+                    "reason": f"Spend {format_dollars(short_by)} more to qualify",
+                })
 
     return {
         "subtotal_cents": subtotal,
