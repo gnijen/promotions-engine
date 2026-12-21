@@ -1,5 +1,5 @@
 import pytest
-
+from datetime import date
 from catalog import PRODUCTS
 from pricing import price_cart
 
@@ -86,3 +86,28 @@ def test_promotion_order_in_list_does_not_change_price():
     normal = price_cart(items, PRODUCTS, [DOG_FOOD_20, TEN_OFF_49])
     reversed_order = price_cart(items, PRODUCTS, [TEN_OFF_49, DOG_FOOD_20])
     assert reversed_order["total_cents"] == normal["total_cents"] == 4399
+
+DATED_DOG_FOOD = {**DOG_FOOD_20, "starts_on": date(2026, 12, 1), "ends_on": date(2026, 12, 31)}
+DOG_FOOD_CART = [{"product_id": 1, "quantity": 1}]          # 5499
+
+
+def test_promotion_applies_inside_its_dates():
+    result = price_cart(DOG_FOOD_CART, PRODUCTS, [DATED_DOG_FOOD], today=date(2026, 12, 15))
+    assert result["applied"][0]["saved_cents"] == 1100
+
+
+def test_promotion_applies_on_its_last_day():
+    result = price_cart(DOG_FOOD_CART, PRODUCTS, [DATED_DOG_FOOD], today=date(2026, 12, 31))
+    assert result["applied"][0]["saved_cents"] == 1100
+
+
+def test_expired_promotion_not_applied():
+    result = price_cart(DOG_FOOD_CART, PRODUCTS, [DATED_DOG_FOOD], today=date(2027, 1, 1))
+    assert result["applied"] == []
+    assert result["not_applied"][0]["reason"] == "Expired on 2026-12-31"
+    assert result["total_cents"] == 5499
+
+
+def test_future_promotion_not_applied():
+    result = price_cart(DOG_FOOD_CART, PRODUCTS, [DATED_DOG_FOOD], today=date(2026, 11, 30))
+    assert result["not_applied"][0]["reason"] == "Starts on 2026-12-01"

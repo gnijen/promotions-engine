@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 ITEM_LEVEL_TYPES = {"percent_off_category", "buy_x_get_y_category"}
@@ -12,9 +13,22 @@ def format_dollars(cents):
     return f"${cents // 100}.{cents % 100:02d}"
 
 
-def price_cart(items, products, promotions=()):
-    subtotal = 0
-    lines = []
+def inactive_reason(promo, today):
+    starts = promo.get("starts_on")
+    ends = promo.get("ends_on")
+    if starts and today < starts:
+        return f"Starts on {starts.isoformat()}"
+    if ends and today > ends:
+        return f"Expired on {ends.isoformat()}"
+    return None
+
+
+def price_cart(items, products, promotions=(), today=None):
+    if today is None:
+        today = date.today()
+
+    subtotal = 0          # ← was missing
+    lines = []            # ← was missing
 
     for item in items:
         product_id = item["product_id"]
@@ -43,6 +57,11 @@ def price_cart(items, products, promotions=()):
     order_level = [p for p in promotions if p["type"] not in ITEM_LEVEL_TYPES]
 
     for promo in item_level + order_level:
+        reason = inactive_reason(promo, today)                                  # ← NEW
+        if reason:                                                              # ← NEW
+            not_applied.append({"promotion": promo["name"], "reason": reason})  # ← NEW
+            continue                                                            # ← NEW
+
         if promo["type"] == "percent_off_category":
             category_total = 0
             for line in lines:
