@@ -1,7 +1,6 @@
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-
-from catalog import PRODUCTS
+from catalog import PRODUCTS, PROMOTIONS      
 from pricing import price_cart
 
 app = FastAPI()
@@ -25,6 +24,6 @@ def list_products():
 def price(cart: Cart):
     items = [item.model_dump() for item in cart.items]
     try:
-        return price_cart(items, PRODUCTS)
+        return price_cart(items, PRODUCTS, PROMOTIONS)      # ← changed
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error))

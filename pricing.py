@@ -1,5 +1,10 @@
-def price_cart(items, products):
+from decimal import Decimal, ROUND_HALF_UP
+
+
+
+def price_cart(items, products, promotions=()):
     subtotal = 0
+    lines = []
 
     for item in items:
         product_id = item["product_id"]
@@ -9,11 +14,36 @@ def price_cart(items, products):
             raise ValueError(f"Unknown product {product_id}")
 
         price = products[product_id]["price_cents"]
-        subtotal = subtotal + price * quantity
+        line_total = price * quantity
+        subtotal = subtotal + line_total
+        lines.append({"category": products[product_id]["category"], "line_total": line_total})
+
+    applied = []
+    not_applied = []
+    total = subtotal
+
+    for promo in promotions:
+        if promo["type"] == "percent_off_category":
+            category_total = 0
+            for line in lines:
+                if line["category"] == promo["category"]:
+                    category_total = category_total + line["line_total"]
+
+            if category_total == 0:
+                not_applied.append({"promotion": promo["name"], "reason": "No qualifying items in cart"})
+            else:
+                saved = percent_of(category_total, promo["percent"])
+                applied.append({"promotion": promo["name"], "saved_cents": saved})
+                total = total - saved
 
     return {
         "subtotal_cents": subtotal,
-        "applied": [],
-        "not_applied": [],
-        "total_cents": subtotal,
+        "applied": applied,
+        "not_applied": not_applied,
+        "total_cents": total,
     }
+
+
+def percent_of(amount_cents, percent):
+    exact = Decimal(amount_cents) * Decimal(percent) / Decimal(100)
+    return int(exact.quantize(Decimal("1"), rounding=ROUND_HALF_UP))

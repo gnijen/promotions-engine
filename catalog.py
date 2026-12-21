@@ -6,3 +6,13 @@ PRODUCTS = {
     5: {"name": "Fetch Ball", "category":"toys", "price_cents": 899},
     6: {"name": "Xmas toy", "category":"toys", "price_cents": 1299},
 }
+
+PROMOTIONS = [
+    {
+        "id": 1,
+        "name": "20% off dog food",
+        "type": "percent_off_category",
+        "category": "dog-food",
+        "percent": 20,
+    },
+]
