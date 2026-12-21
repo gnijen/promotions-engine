@@ -15,4 +15,12 @@ PROMOTIONS = [
         "category": "dog-food",
         "percent": 20,
     },
+    {
+        "id": 2,
+        "name": "Buy 3, get 4th free on toys",
+        "type": "buy_x_get_y_category",
+        "category": "toys",
+        "buy_qty": 3,
+        "get_qty": 1,
+    },
 ]

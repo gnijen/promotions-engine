@@ -1,6 +1,12 @@
-from pricing import price_cart
-from catalog import PRODUCTS, PROMOTIONS
 import pytest
+
+from catalog import PRODUCTS
+from pricing import price_cart
+
+DOG_FOOD_20 = {"id": 1, "name": "20% off dog food", "type": "percent_off_category",
+               "category": "dog-food", "percent": 20}
+TOYS_BUY3_GET1 = {"id": 2, "name": "Buy 3, get 4th free on toys", "type": "buy_x_get_y_category",
+                  "category": "toys", "buy_qty": 3, "get_qty": 1}
 
 
 def test_subtotal_with_no_promotions():
@@ -12,24 +18,50 @@ def test_subtotal_with_no_promotions():
     assert result["subtotal_cents"] == 13394
     assert result["total_cents"] == 13394
 
+
 def test_unknown_product_raises():
     items = [{"product_id": 99, "quantity": 1}]
     with pytest.raises(ValueError):
         price_cart(items, PRODUCTS)
+
 
 def test_percent_off_dog_food():
     items = [
         {"product_id": 1, "quantity": 2},
         {"product_id": 4, "quantity": 4},
     ]
-    result = price_cart(items, PRODUCTS, PROMOTIONS)
+    result = price_cart(items, PRODUCTS, [DOG_FOOD_20])
     assert result["applied"] == [{"promotion": "20% off dog food", "saved_cents": 2200}]
     assert result["total_cents"] == 11194
 
 
 def test_percent_off_not_applied_without_dog_food():
     items = [{"product_id": 4, "quantity": 2}]
-    result = price_cart(items, PRODUCTS, PROMOTIONS)
+    result = price_cart(items, PRODUCTS, [DOG_FOOD_20])
     assert result["applied"] == []
     assert result["not_applied"][0]["reason"] == "No qualifying items in cart"
     assert result["total_cents"] == 1198
+
+
+def test_buy3_get1_cheapest_toy_free():
+    items = [
+        {"product_id": 4, "quantity": 1},   # rope 599
+        {"product_id": 5, "quantity": 2},   # ball 899 x2
+        {"product_id": 6, "quantity": 1},   # xmas 1299
+    ]
+    result = price_cart(items, PRODUCTS, [TOYS_BUY3_GET1])
+    assert result["applied"] == [{"promotion": "Buy 3, get 4th free on toys", "saved_cents": 599}]
+    assert result["total_cents"] == 3696 - 599
+
+
+def test_buy3_get1_not_applied_with_three_toys():
+    items = [{"product_id": 4, "quantity": 3}]
+    result = price_cart(items, PRODUCTS, [TOYS_BUY3_GET1])
+    assert result["applied"] == []
+    assert result["not_applied"][0]["reason"] == "Add 1 more qualifying item(s) to get one free"
+
+
+def test_buy3_get1_eight_toys_two_free():
+    items = [{"product_id": 4, "quantity": 8}]
+    result = price_cart(items, PRODUCTS, [TOYS_BUY3_GET1])
+    assert result["applied"][0]["saved_cents"] == 599 * 2
